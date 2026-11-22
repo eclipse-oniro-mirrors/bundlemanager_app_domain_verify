@@ -17,16 +17,19 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <fuzzer/FuzzedDataProvider.h>
 #include <string>
 #include <unordered_set>
-#include <fuzzer/FuzzedDataProvider.h>
 
 #include "white_list_config_mgr.h"
 
-using namespace OHOS::AppDomainVerify;
-
 namespace OHOS {
+namespace AppDomainVerify {
+namespace {
 constexpr size_t MIN_SIZE = 4;
+constexpr size_t MAX_URL_LEN = 256;
+constexpr int32_t MAX_WHITELIST_COUNT = 10;
+constexpr size_t MAX_WHITE_URL_LEN = 128;
 
 bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
 {
@@ -34,33 +37,32 @@ bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
 
     WhiteListConfigMgr configMgr;
 
-    // Fuzz IsInWhiteList
-    std::string url = fdp.ConsumeRandomLengthString(256);
+    std::string url = fdp.ConsumeRandomLengthString(MAX_URL_LEN);
     configMgr.IsInWhiteList(url);
 
-    // Fuzz UpdateWhiteList
     std::unordered_set<std::string> whiteList;
-    int numUrls = fdp.ConsumeIntegralInRange<int>(0, 10);
-    for (int i = 0; i < numUrls && fdp.remaining_bytes() > 0; i++) {
-        std::string whiteUrl = fdp.ConsumeRandomLengthString(128);
+    int32_t numUrls = fdp.ConsumeIntegralInRange<int32_t>(0, MAX_WHITELIST_COUNT);
+    for (int32_t i = 0; i < numUrls && fdp.remaining_bytes() > 0; i++) {
+        std::string whiteUrl = fdp.ConsumeRandomLengthString(MAX_WHITE_URL_LEN);
         whiteList.insert(whiteUrl);
     }
     configMgr.UpdateWhiteList(whiteList);
 
-    // Fuzz IsInWhiteList again after update
-    std::string urlAfter = fdp.ConsumeRandomLengthString(256);
+    std::string urlAfter = fdp.ConsumeRandomLengthString(MAX_URL_LEN);
     configMgr.IsInWhiteList(urlAfter);
 
     return true;
 }
+} // namespace
+} // namespace AppDomainVerify
 } // namespace OHOS
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
-    if (data == nullptr || size < OHOS::MIN_SIZE) {
+    if (data == nullptr || size < OHOS::AppDomainVerify::MIN_SIZE) {
         return 0;
     }
 
-    OHOS::DoSomethingInterestingWithMyAPI(data, size);
+    OHOS::AppDomainVerify::DoSomethingInterestingWithMyAPI(data, size);
     return 0;
 }

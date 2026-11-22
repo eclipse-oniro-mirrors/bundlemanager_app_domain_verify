@@ -10,6 +10,11 @@
             <filefilter name="defaultFilter" desc="Files not to check">
                 <filteritem type="filepath" name="figures/.*" desc="Self-developed image"/>
                 <filteritem type="filepath" name="test/fuzztest/hu_fuzzer/corpus/.*" desc="Fuzzer corpus data"/>
+                <filteritem type="filepath" name="test/fuzztest/appdomainverifyparcel_fuzzer/corpus/.*" desc="Fuzzer corpus data"/>
+                <filteritem type="filepath" name="test/fuzztest/domainurlutil_fuzzer/corpus/.*" desc="Fuzzer corpus data"/>
+                <filteritem type="filepath" name="test/fuzztest/domainverifier_fuzzer/corpus/.*" desc="Fuzzer corpus data"/>
+                <filteritem type="filepath" name="test/fuzztest/lrucacheutil_fuzzer/corpus/.*" desc="Fuzzer corpus data"/>
+                <filteritem type="filepath" name="test/fuzztest/whitelistconfigmgr_fuzzer/corpus/.*" desc="Fuzzer corpus data"/>
             </filefilter>
         </filefilterlist>
     </oatconfig>
