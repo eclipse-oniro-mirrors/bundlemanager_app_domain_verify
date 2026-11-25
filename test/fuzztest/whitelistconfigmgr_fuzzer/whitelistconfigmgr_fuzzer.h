@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 Huawei Device Co., Ltd.
+ * Copyright (c) 2024 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -13,9 +13,17 @@
  * limitations under the License.
  */
 
-#ifndef WHITE_LIST_CONFIG_MGR_FUZZ_TEST_H
-#define WHITE_LIST_CONFIG_MGR_FUZZ_TEST_H
+#ifndef WHITELIST_CONFIG_MGR_FUZZER_H
+#define WHITELIST_CONFIG_MGR_FUZZER_H
+
+#include <cstdint>
+#include <unistd.h>
+#include <climits>
+#include <cstdio>
+#include <cstdlib>
+#include <fcntl.h>
 
 #define FUZZ_PROJECT_NAME "whitelistconfigmgr_fuzzer"
 
-#endif // WHITE_LIST_CONFIG_MGR_FUZZ_TEST_H
+#endif
+

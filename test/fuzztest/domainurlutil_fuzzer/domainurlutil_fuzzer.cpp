@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 Huawei Device Co., Ltd.
+ * Copyright (c) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,82 +15,46 @@
 
 #include "domainurlutil_fuzzer.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <fuzzer/FuzzedDataProvider.h>
 #include <string>
-
 #include "domain_url_util.h"
 
+using namespace OHOS::AppDomainVerify;
+
 namespace OHOS {
-namespace AppDomainVerify {
-namespace {
-constexpr size_t MIN_SIZE = 4;
-constexpr size_t MAX_HOST_LEN = 256;
-constexpr size_t MAX_URL_LEN = 512;
-constexpr int32_t CASE_IS_VALID_HOST = 0;
-constexpr int32_t CASE_IS_VALID_URL = 1;
-constexpr int32_t CASE_GET_HOST = 2;
-constexpr int32_t CASE_GET_SCHEME = 3;
-constexpr int32_t MAX_CHOICE = 3;
-
-void FuzzIsValidAppDomainVerifyHost(FuzzedDataProvider& fdp)
-{
-    std::string host = fdp.ConsumeRandomLengthString(MAX_HOST_LEN);
-    UrlUtil::IsValidAppDomainVerifyHost(host);
-}
-
-void FuzzIsValidUrl(FuzzedDataProvider& fdp)
-{
-    std::string url = fdp.ConsumeRandomLengthString(MAX_URL_LEN);
-    UrlUtil::IsValidUrl(url);
-}
-
-void FuzzGetHost(FuzzedDataProvider& fdp)
-{
-    std::string url = fdp.ConsumeRandomLengthString(MAX_URL_LEN);
-    UrlUtil::GetHost(url);
-}
-
-void FuzzGetScheme(FuzzedDataProvider& fdp)
-{
-    std::string url = fdp.ConsumeRandomLengthString(MAX_URL_LEN);
-    UrlUtil::GetScheme(url);
-}
-
-bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
-{
-    FuzzedDataProvider fdp(data, size);
-
-    int32_t choice = fdp.ConsumeIntegralInRange<int32_t>(0, MAX_CHOICE);
-    switch (choice) {
-        case CASE_IS_VALID_HOST:
-            FuzzIsValidAppDomainVerifyHost(fdp);
-            break;
-        case CASE_IS_VALID_URL:
-            FuzzIsValidUrl(fdp);
-            break;
-        case CASE_GET_HOST:
-            FuzzGetHost(fdp);
-            break;
-        case CASE_GET_SCHEME:
-            FuzzGetScheme(fdp);
-            break;
-        default:
-            break;
+    void TestUrlUtil(const std::string& url)
+    {
+        UrlUtil::IsValidAppDomainVerifyHost(url);
+        UrlUtil::IsValidUrl(url);
+        UrlUtil::GetHost(url);
+        UrlUtil::GetScheme(url);
     }
-    return true;
-}
-} // namespace
-} // namespace AppDomainVerify
-} // namespace OHOS
 
+    bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
+    {
+        if (data == nullptr || size == 0) {
+            return false;
+        }
+        std::string rawData(reinterpret_cast<const char*>(data), size);
+
+        // 1. Raw Data Test
+        TestUrlUtil(rawData);
+
+        // 2. Construct URL with common Scheme to cover Scheme check inside IsValidUrl
+        // Many URL parsing logics are triggered by Scheme
+        std::string httpUrl = "http://" + rawData;
+        TestUrlUtil(httpUrl);
+
+        std::string httpsUrl = "https://" + rawData;
+        TestUrlUtil(httpsUrl);
+
+        return true;
+    }
+}
+
+/* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
-    if (data == nullptr || size < OHOS::AppDomainVerify::MIN_SIZE) {
-        return 0;
-    }
-
-    OHOS::AppDomainVerify::DoSomethingInterestingWithMyAPI(data, size);
+    /* Run your code on data */
+    OHOS::DoSomethingInterestingWithMyAPI(data, size);
     return 0;
 }

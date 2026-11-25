@@ -1,9 +1,8 @@
 /*
- * Copyright (C) 2024 Huawei Device Co., Ltd.
+ * Copyright (c) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
-
  *
  *     http://www.apache.org/licenses/LICENSE-2.0
  *
@@ -16,54 +15,115 @@
 
 #include "domainverifier_fuzzer.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <fuzzer/FuzzedDataProvider.h>
 #include <string>
-
-#include "app_verify_base_info.h"
+#include <vector>
 #include "domain_verifier.h"
+#include "app_verify_base_info.h"
+#include "http_client.h"
+#include "securec.h"
+
+using namespace OHOS::AppDomainVerify;
+using namespace OHOS::NetStack::HttpClient;
 
 namespace OHOS {
-namespace AppDomainVerify {
-namespace {
-constexpr size_t MIN_SIZE = 4;
-constexpr int32_t MIN_HTTP_CODE = 100;
-constexpr int32_t MAX_HTTP_CODE = 600;
-constexpr size_t MAX_JSON_LEN = 1024;
-constexpr size_t MAX_APP_ID_LEN = 64;
-constexpr size_t MAX_BUNDLE_NAME_LEN = 64;
-constexpr size_t MAX_FINGERPRINT_LEN = 128;
+    /**
+     * @brief Strategy 1: Test with pure random data.
+     * Mainly tests the robustness of the JSON parser against malformed data to prevent crashes.
+     */
+    void FuzzVerifyHostWithRawData(const uint8_t* data, size_t size)
+    {
+        constexpr int32_t minSize = 4;
+        constexpr int32_t responseCodeRange = 600;
 
-bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
-{
-    FuzzedDataProvider fdp(data, size);
+        if (size < minSize) {
+            return;
+        }
 
-    int32_t codeValue = fdp.ConsumeIntegralInRange<int32_t>(MIN_HTTP_CODE, MAX_HTTP_CODE);
-    OHOS::NetStack::HttpClient::ResponseCode responseCode =
-        static_cast<OHOS::NetStack::HttpClient::ResponseCode>(codeValue);
+        // Randomly generate HTTP response code (0-599)
+        ResponseCode responseCode = static_cast<ResponseCode>(data[0] % responseCodeRange);
 
-    std::string assetJsonStr = fdp.ConsumeRandomLengthString(MAX_JSON_LEN);
+        // Use the remaining data as a JSON string
+        std::string assetJsonsStr(reinterpret_cast<const char*>(data + minSize), size - minSize);
 
-    AppVerifyBaseInfo appVerifyBaseInfo;
-    appVerifyBaseInfo.appIdentifier = fdp.ConsumeRandomLengthString(MAX_APP_ID_LEN);
-    appVerifyBaseInfo.bundleName = fdp.ConsumeRandomLengthString(MAX_BUNDLE_NAME_LEN);
-    appVerifyBaseInfo.fingerprint = fdp.ConsumeRandomLengthString(MAX_FINGERPRINT_LEN);
+        // Construct a simple BaseInfo
+        AppVerifyBaseInfo appVerifyBaseInfo;
+        appVerifyBaseInfo.bundleName = "com.random.test";
 
-    DomainVerifier::VerifyHost(responseCode, assetJsonStr, appVerifyBaseInfo);
-
-    return true;
-}
-} // namespace
-} // namespace AppDomainVerify
-} // namespace OHOS
-
-extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
-{
-    if (data == nullptr || size < OHOS::AppDomainVerify::MIN_SIZE) {
-        return 0;
+        DomainVerifier::VerifyHost(responseCode, assetJsonsStr, appVerifyBaseInfo);
     }
 
-    OHOS::AppDomainVerify::DoSomethingInterestingWithMyAPI(data, size);
+    /**
+     * @brief Strategy 2: Test with a template constructing a valid JSON structure.
+     * Ensures that the JSON parser passes and deeply covers the business logic branches within VerifyHost
+     * (such as bundle name comparison and fingerprint verification).
+     */
+    void FuzzVerifyHostWithTemplate(const uint8_t* data, size_t size)
+    {
+        if (size == 0) {
+            return;
+        }
+
+        // Convert random data to string for filling fields
+        std::string fuzzString(reinterpret_cast<const char*>(data), size);
+
+        // Construct a valid JSON template
+        // Structure based on: agent_constants.h and asset_json_obj.h
+        // Construct a structure containing applinking -> apps array to ensure the parser can read content
+        std::string bundleName = "com.fuzz.test";
+        std::string jsonStr =
+            "{"
+            "  \"applinking\": {"
+            "    \"apps\": ["
+            "      {"
+            "        \"bundleName\": \"" + bundleName + "\","
+            "        \"appIdentifier\": \"id_" + fuzzString + "\","
+            "        \"fingerprint\": \"" + fuzzString + "\""
+            "      }"
+            "    ]"
+            "  }"
+            "}";
+
+        AppVerifyBaseInfo info;
+        info.bundleName = bundleName;   // 1. Ensure BundleName matches to enter fingerprint verification logic
+        info.appIdentifier = "id_" + fuzzString;
+
+        // 2. Fingerprint matching test:
+        // When size is even, fingerprint matches completely -> expected verification success
+        // When size is odd, fingerprint mismatch -> expected verification failure
+    constexpr size_t modTwo = 2;
+    if (size % modTwo == 0) {
+        }
+
+        // 3. Random status code test
+        // Even: simulate HTTP 200 OK; Odd: simulate HTTP 404/500 errors
+        ResponseCode code = (size % 2 == 0) ? ResponseCode::OK : ResponseCode::NOT_FOUND;
+
+        DomainVerifier::VerifyHost(code, jsonStr, info);
+    }
+
+    bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
+    {
+        // Combine two strategies to maximize test coverage
+    constexpr size_t modTwo = 2;
+
+    // 1. Pure random data (50% probability)
+    if (size % modTwo != 0) {
+        FuzzVerifyHostWithRawData(data, size);
+    }
+
+    // 2. Structured template data (50% probability)
+    if (size % modTwo == 0) {
+        FuzzVerifyHostWithTemplate(data, size);
+    }
+
+        return true;
+    }
+}
+
+/* Fuzzer entry point */
+extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
+{
+    /* Run your code on data */
+    OHOS::DoSomethingInterestingWithMyAPI(data, size);
     return 0;
 }

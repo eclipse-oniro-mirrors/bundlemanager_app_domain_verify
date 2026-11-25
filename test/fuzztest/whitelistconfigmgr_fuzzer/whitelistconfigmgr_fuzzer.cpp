@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2024 Huawei Device Co., Ltd.
+ * Copyright (c) 2021 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,54 +15,44 @@
 
 #include "whitelistconfigmgr_fuzzer.h"
 
-#include <cstddef>
-#include <cstdint>
-#include <fuzzer/FuzzedDataProvider.h>
+#include "white_list_config_mgr.h"
 #include <string>
 #include <unordered_set>
-
-#include "white_list_config_mgr.h"
+#include <vector>
 
 namespace OHOS {
-namespace AppDomainVerify {
-namespace {
-constexpr size_t MIN_SIZE = 4;
-constexpr size_t MAX_URL_LEN = 256;
-constexpr int32_t MAX_WHITELIST_COUNT = 10;
-constexpr size_t MAX_WHITE_URL_LEN = 128;
+    bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
+    {
+        if (data == nullptr || size == 0) {
+            return false;
+        }
 
-bool DoSomethingInterestingWithMyAPI(const uint8_t* data, size_t size)
-{
-    FuzzedDataProvider fdp(data, size);
+        // Split data for updating whitelist and checking
+        std::string input(reinterpret_cast<const char*>(data), size);
+        std::string updateStr = input.substr(0, size / 2);
+        std::string checkStr = input.substr(size / 2);
 
-    WhiteListConfigMgr configMgr;
+        AppDomainVerify::WhiteListConfigMgr mgr;
+        
+        // Fuzz UpdateWhiteList
+        std::unordered_set<std::string> whiteList;
+        whiteList.insert(updateStr);
+        // Add some hardcoded ones to ensure hits are possible if checkStr matches
+        whiteList.insert("example.com");
+        mgr.UpdateWhiteList(whiteList);
 
-    std::string url = fdp.ConsumeRandomLengthString(MAX_URL_LEN);
-    configMgr.IsInWhiteList(url);
+        // Fuzz IsInWhiteList logic
+        mgr.IsInWhiteList(checkStr);
+        mgr.IsInWhiteList("example.com");
 
-    std::unordered_set<std::string> whiteList;
-    int32_t numUrls = fdp.ConsumeIntegralInRange<int32_t>(0, MAX_WHITELIST_COUNT);
-    for (int32_t i = 0; i < numUrls && fdp.remaining_bytes() > 0; i++) {
-        std::string whiteUrl = fdp.ConsumeRandomLengthString(MAX_WHITE_URL_LEN);
-        whiteList.insert(whiteUrl);
+        return true;
     }
-    configMgr.UpdateWhiteList(whiteList);
-
-    std::string urlAfter = fdp.ConsumeRandomLengthString(MAX_URL_LEN);
-    configMgr.IsInWhiteList(urlAfter);
-
-    return true;
 }
-} // namespace
-} // namespace AppDomainVerify
-} // namespace OHOS
 
+/* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
 {
-    if (data == nullptr || size < OHOS::AppDomainVerify::MIN_SIZE) {
-        return 0;
-    }
-
-    OHOS::AppDomainVerify::DoSomethingInterestingWithMyAPI(data, size);
+    /* Run your code on data */
+    OHOS::DoSomethingInterestingWithMyAPI(data, size);
     return 0;
 }

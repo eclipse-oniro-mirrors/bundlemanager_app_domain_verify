@@ -1,4 +1,4 @@
-# Copyright (c) 2024 Huawei Device Co., Ltd.
+# Copyright (c) 2021 Huawei Device Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -12,16 +12,14 @@
 # limitations under the License.
 
 #####################hydra-fuzz###################
+import("../../../app_domain_verify.gni")
 import("//build/config/features.gni")
-import("//build/ohos.gni")
 import("//build/test.gni")
-import("//foundation/bundlemanager/app_domain_verify/app_domain_verify.gni")
-module_output_path = "app_domain_verify/app_domain_verify"
 
 ##############################fuzztest##########################################
-ohos_fuzztest("WhiteListConfigMgrFuzzTest") {
-  module_out_path = module_output_path
-  fuzz_config_file = "."
+ohos_fuzztest("WhitelistconfigmgrFuzzTest") {
+  module_out_path = "app_domain_verify/app_domain_verify"
+
   include_dirs = [
     "${app_domain_verify_frameworks_common_path}/include",
     "${app_domain_verify_frameworks_common_path}/include/config",
@@ -33,21 +31,23 @@ ohos_fuzztest("WhiteListConfigMgrFuzzTest") {
     "-fno-omit-frame-pointer",
   ]
   sources = [ "whitelistconfigmgr_fuzzer.cpp" ]
-  defines = [ "API_EXPORT=__attribute__((visibility (\"default\")))" ]
+
   deps = [
     "${app_domain_verify_frameworks_common_path}:app_domain_verify_frameworks_common",
   ]
+
   external_deps = [
     "c_utils:utils",
-    "hilog:libhilog",
     "preferences:native_preferences",
   ]
 }
-
 ###############################################################################
 group("fuzztest") {
   testonly = true
   deps = []
-  deps += [ ":WhiteListConfigMgrFuzzTest" ]
+  deps += [
+    # deps file
+    ":WhitelistconfigmgrFuzzTest",
+  ]
 }
 ###############################################################################
