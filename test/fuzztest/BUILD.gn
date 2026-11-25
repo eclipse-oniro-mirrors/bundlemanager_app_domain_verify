@@ -24,8 +24,7 @@ group("app_domain_verify_fuzz_test") {
     "domainurlutil_fuzzer:fuzztest",
     "domainverifier_fuzzer:fuzztest",
     "hu_fuzzer:fuzztest",
-    "lrucacheutil_fuzzer:fuzztest",
-    "whitelistconfigmgr_fuzzer:fuzztest",
+    "r_appdomain_fuzzer:fuzztest",
   ]
 }
 
