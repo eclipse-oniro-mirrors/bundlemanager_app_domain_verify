@@ -20,6 +20,9 @@ group("app_domain_verify_fuzz_test") {
   deps = [
     "appdomainverifyagentservice_fuzzer:AppDomainVerifyAgentServiceFuzzTest",
     "appdomainverifymgrservice_fuzzer:AppDomainVerifyMgrServiceFuzzTest",
+    "appdomainverifyparcel_fuzzer:fuzztest",
+    "domainurlutil_fuzzer:fuzztest",
+    "domainverifier_fuzzer:fuzztest",
     "hu_fuzzer:fuzztest",
     "r_appdomain_fuzzer:fuzztest",
   ]
