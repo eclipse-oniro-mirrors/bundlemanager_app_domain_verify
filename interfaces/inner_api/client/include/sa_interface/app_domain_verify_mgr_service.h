@@ -75,6 +75,8 @@ private:
     bool IsUrlInBlackList(const std::string& url);
     // with check caller's bundleName and appIdentifier
     int QueryVerifiedBundleWithDomains(std::string& bundleName, std::vector<std::string>& domains);
+    // check caller's own appIdentifier matches the requested one
+    bool CheckCallerAppIdentifier(const std::string& appIdentifier);
     void SendVerifiedEvent(const std::string& bundleName, const VerifyResultInfo& verifyResultInfo);
     int QueryVerifiedBundleWithDomainsByAppIdentifer(
         const std::string& appIdentifer, std::string& bundleName, std::vector<std::string>& domains);
@@ -88,7 +90,7 @@ private:
     std::shared_ptr<AppDetailsDataMgr> appDetailsDataMgr_ = nullptr;
     bool InitConfigMgr();
     std::shared_ptr<WhiteListConfigMgr> whiteListConfigMgr_;
-    std::mutex initConfigMutex_;
+    std::once_flag initConfigOnceFlag_;
     std::shared_ptr<DeferredLinkMgr> deferredLinkMgr_ = std::make_shared<DeferredLinkMgr>();
 };
 }  // namespace AppDomainVerify

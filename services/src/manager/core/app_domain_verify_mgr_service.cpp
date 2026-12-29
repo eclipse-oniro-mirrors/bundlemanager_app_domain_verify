@@ -426,17 +426,10 @@ void AppDomainVerifyMgrService::DumpAllVerifyInfos(std::string& dumpString)
 }
 bool AppDomainVerifyMgrService::InitConfigMgr()
 {
-    if (whiteListConfigMgr_ != nullptr) {
-        return true;
-    }
-    std::lock_guard<std::mutex> lock(initConfigMutex_);
-    if (whiteListConfigMgr_ == nullptr) {
+    std::call_once(initConfigOnceFlag_, [this]() {
         whiteListConfigMgr_ = std::make_shared<WhiteListConfigMgr>();
-    }
-    if (whiteListConfigMgr_ == nullptr) {
-        return false;
-    }
-    return true;
+    });
+    return whiteListConfigMgr_ != nullptr;
 }
 int AppDomainVerifyMgrService::CheckPermission()
 {
@@ -531,6 +524,26 @@ int AppDomainVerifyMgrService::QueryVerifiedBundleWithDomainsByAppIdentifer(
         });
     return ErrorCode::E_OK;
 }
+bool AppDomainVerifyMgrService::CheckCallerAppIdentifier(const std::string& appIdentifier)
+{
+    std::string bundleName;
+    if (!BundleInfoQuery::GetBundleNameForUid(IPCSkeleton::GetCallingUid(), bundleName) || bundleName.empty()) {
+        APP_DOMAIN_VERIFY_HILOGE(APP_DOMAIN_VERIFY_MGR_MODULE_SERVICE, "get caller's bundleName error");
+        return false;
+    }
+    std::string callerAppIdentifier;
+    std::string fingerPrint;
+    if (!BundleInfoQuery::GetBundleInfo(bundleName, callerAppIdentifier, fingerPrint) ||
+        callerAppIdentifier.empty()) {
+        APP_DOMAIN_VERIFY_HILOGE(APP_DOMAIN_VERIFY_MGR_MODULE_SERVICE, "get caller's appIdentifier error");
+        return false;
+    }
+    if (appIdentifier != callerAppIdentifier) {
+        APP_DOMAIN_VERIFY_HILOGE(APP_DOMAIN_VERIFY_MGR_MODULE_SERVICE, "bundle's appIdentifier not match caller's");
+        return false;
+    }
+    return true;
+}
 int AppDomainVerifyMgrService::PopDeferredLink(std::string& link)
 {
     APP_DOMAIN_VERIFY_HILOGI(APP_DOMAIN_VERIFY_MGR_MODULE_SERVICE, "called");
@@ -554,6 +567,15 @@ int AppDomainVerifyMgrService::PopDeferredLink(std::string& link)
 int AppDomainVerifyMgrService::GetDeferredLink(const std::string& appIdentifer, std::string& link)
 {
     APP_DOMAIN_VERIFY_HILOGI(APP_DOMAIN_VERIFY_MGR_MODULE_SERVICE, "called");
+    if (appIdentifer.empty()) {
+        APP_DOMAIN_VERIFY_HILOGE(APP_DOMAIN_VERIFY_MGR_MODULE_SERVICE, "appIdentifer is empty");
+        return ErrorCode::E_PARAM_ERROR;
+    }
+    if (!PermissionManager::IsSACall() && !CheckCallerAppIdentifier(appIdentifer)) {
+        APP_DOMAIN_VERIFY_HILOGE(
+            APP_DOMAIN_VERIFY_MGR_MODULE_SERVICE, "appIdentifer mismatch with caller's, reject");
+        return ErrorCode::E_PERMISSION_DENIED;
+    }
     std::string bundleName;
     std::vector<std::string> domains;
     auto ret = QueryVerifiedBundleWithDomainsByAppIdentifer(appIdentifer, bundleName, domains);
